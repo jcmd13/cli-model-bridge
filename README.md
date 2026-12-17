@@ -10,6 +10,10 @@ your own account.
 ![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+![Demo: a rough note is copied, Win+Shift+V opens PowerToys Advanced Paste, "Rewrite as a friendly, professional email" is typed, and Claude Haiku's rewrite is previewed and pasted back](docs/images/advanced-paste-demo.gif)
+
+<sub>Recorded on Windows 11 with PowerToys 0.102 and Claude Haiku, pasting into a sample compose window. Typing is sped up; the wait for Claude is real time.</sub>
+
 Lots of tools let you plug in a local Ollama server or an "OpenAI-compatible" base URL but have
 no Claude option: clipboard tools, chat front-ends, note apps, editor plugins, scripts. Point
 them at CLI Model Bridge and pick `haiku`, `sonnet`, `opus` or `fable` as the model. No Anthropic

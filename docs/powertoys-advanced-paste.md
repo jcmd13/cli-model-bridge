@@ -7,6 +7,10 @@ AI Inference, Foundry Local, Ollama and Phi Silica. There's no Claude option.
 bridge as if it were Ollama, and the bridge runs Claude Code (`claude -p`) with your own login.
 No Anthropic API key in PowerToys, no OpenAI key, no local model.
 
+![Demo: a rough note is copied, Win+Shift+V opens PowerToys Advanced Paste, "Rewrite as a friendly, professional email" is typed, and Claude Haiku's rewrite is previewed and pasted back](images/advanced-paste-demo.gif)
+
+<sub>Recorded on Windows 11 with PowerToys 0.102 and Claude Haiku, pasting into a sample compose window. Typing is sped up; the wait for Claude is real time.</sub>
+
 ```mermaid
 flowchart LR
     A["Advanced Paste<br/>(Ollama provider)"] -- "localhost:11435" --> B["CLI Model Bridge"] -- "claude -p" --> C["Claude"]
@@ -70,6 +74,12 @@ error:
 | `There's an issue with the selected model` | Use `haiku`, `sonnet`, `opus`, `fable` or a valid `claude-…` model ID. |
 | `... log in` / `Invalid API key` | Run `claude` in a terminal and log in to Claude Code. |
 | `claude -p timed out` | Very long input or a slow model. Try `haiku`, or reinstall with a longer `--timeout`. |
+
+**The preview shows Claude's answer, but nothing is pasted into Windows 11 Notepad or Word** (letters
+appear over the menus instead): the result is already on your clipboard, so press **Esc**, then
+**Ctrl+V**. This is a PowerToys issue, not a bridge one: Advanced Paste sends an Alt key release
+before its Ctrl+V, which those apps take as "show access keys". See
+[microsoft/PowerToys#44933](https://github.com/microsoft/PowerToys/issues/44933).
 
 **Test the bridge directly:** open `http://localhost:11435/` in a browser (it shows "Ollama is
 running").
