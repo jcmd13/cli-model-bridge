@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-  Starts the Claude bridge for PowerToys Advanced Paste and makes it start at every login.
+  Starts CLI Model Bridge and makes it start at every Windows login.
 
 .DESCRIPTION
-  Adds a "Claude Paste Bridge" shortcut to your Startup folder that runs the bridge with pythonw
-  (no window), then (re)starts the bridge through Explorer so it does not depend on this terminal.
-  Run it again any time to restart the bridge, for example after updating the files.
+  Adds a "CLI Model Bridge" shortcut to your Startup folder that runs cli_model_bridge.py with
+  pythonw (no window), then (re)starts the bridge through Explorer so it does not depend on this
+  terminal. Run it again any time to restart the bridge, for example after updating the files.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-startup.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\install-startup.ps1 -DefaultModel sonnet
+  powershell -ExecutionPolicy Bypass -File .\install-startup.ps1 -DefaultModel sonnet -Port 11436
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-startup.ps1 -Remove
 #>
@@ -21,13 +21,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$script = Join-Path $PSScriptRoot 'claude_paste_bridge.py'
-$lnk    = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Paste Bridge.lnk'
-$log    = Join-Path $env:TEMP 'claude-paste-bridge\bridge.log'
+$script  = Join-Path $PSScriptRoot 'cli_model_bridge.py'
+$startup = [Environment]::GetFolderPath('Startup')
+$lnk     = Join-Path $startup 'CLI Model Bridge.lnk'
+$oldLnk  = Join-Path $startup 'Claude Paste Bridge.lnk'   # name used by v1.1.0
+$log     = Join-Path $env:TEMP 'cli-model-bridge\bridge.log'
 
 function Get-BridgeProcess {
     Get-CimInstance Win32_Process -Filter "Name LIKE 'python%' OR Name LIKE 'pyw%' OR Name LIKE 'py.exe'" |
-        Where-Object { $_.CommandLine -like '*claude_paste_bridge.py*' }
+        Where-Object { $_.CommandLine -like '*cli_model_bridge.py*' -or $_.CommandLine -like '*claude_paste_bridge.py*' }
 }
 
 function Stop-Bridge {
@@ -58,11 +60,13 @@ function Find-Pythonw {
 
 if ($Remove) {
     Stop-Bridge
-    if (Test-Path $lnk) { Remove-Item $lnk; Write-Host "Removed $lnk" } else { Write-Host 'No startup shortcut to remove.' }
+    foreach ($l in @($lnk, $oldLnk)) {
+        if (Test-Path $l) { Remove-Item $l; Write-Host "Removed $l" }
+    }
     return
 }
 
-if (-not (Test-Path $script)) { throw "claude_paste_bridge.py not found next to this script ($PSScriptRoot)." }
+if (-not (Test-Path $script)) { throw "cli_model_bridge.py not found next to this script ($PSScriptRoot)." }
 if (-not (Get-Command claude -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:USERPROFILE\.local\bin\claude.exe")) {
     Write-Warning 'The Claude Code CLI (claude) was not found. Install it and log in first: https://code.claude.com/docs/en/setup'
 }
@@ -73,8 +77,9 @@ $s = $shell.CreateShortcut($lnk)
 $s.TargetPath       = $pyw
 $s.Arguments        = "`"$script`" --port $Port --default-model $DefaultModel"
 $s.WorkingDirectory = $PSScriptRoot
-$s.Description      = 'Claude bridge for PowerToys Advanced Paste (Ollama-compatible, runs claude -p)'
+$s.Description      = 'CLI Model Bridge: local Ollama/OpenAI-compatible API that runs Claude Code (claude -p)'
 $s.Save()
+if (Test-Path $oldLnk) { Remove-Item $oldLnk; Write-Host "Removed old shortcut: $oldLnk" }
 Write-Host "Startup shortcut: $lnk"
 Write-Host "  -> $pyw $($s.Arguments)"
 
@@ -82,24 +87,24 @@ Stop-Bridge
 $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
 if ($busy) {
     $owner = (Get-Process -Id $busy[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName
-    throw "Port $Port is already used by '$owner'. Pick another one with -Port and use it in PowerToys."
+    throw "Port $Port is already used by '$owner'. Pick another one with -Port and use it in your apps."
 }
 
 # Launched by Explorer, so the bridge is not a child of this terminal and keeps running when it closes.
 Start-Process explorer.exe -ArgumentList "`"$lnk`""
 
 $ok = $false
-for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
+for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
     Start-Sleep -Milliseconds 500
     try { $null = Invoke-RestMethod "http://127.0.0.1:$Port/api/version" -TimeoutSec 5; $ok = $true } catch { }
 }
 if ($ok) {
     $p = Get-BridgeProcess | Select-Object -First 1
     Write-Host ''
-    Write-Host "Bridge is running on http://localhost:$Port/ (pid $($p.ProcessId))."
-    Write-Host 'In PowerToys > Advanced Paste > Model providers > Add model > Ollama, use:'
-    Write-Host "  Endpoint URL: http://localhost:$Port/"
-    Write-Host '  Model name:   haiku, sonnet, opus or fable'
+    Write-Host "CLI Model Bridge is running (pid $($p.ProcessId))."
+    Write-Host "  Ollama apps:  http://localhost:$Port         model: haiku, sonnet, opus or fable"
+    Write-Host "  OpenAI apps:  http://localhost:$Port/v1      any API key"
+    Write-Host "  Log:          $log"
 } else {
     Write-Warning "The bridge did not answer on port $Port. See the log: $log"
     if (Test-Path $log) { Get-Content $log -Tail 5 }

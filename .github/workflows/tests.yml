@@ -21,6 +21,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Compile
-        run: python -m py_compile claude_paste_bridge.py
+        run: python -m py_compile cli_model_bridge.py claude_paste_bridge.py
       - name: Unit tests (fake claude, no login needed)
         run: python -m unittest discover -s tests -v
